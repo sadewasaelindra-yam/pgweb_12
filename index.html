@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WebGIS Titik Jumlah Penduduk</title>
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; font-family: Arial, sans-serif; }
+    #map { width: 100vw; height: 100vh; }
+
+    /* Kotak Legenda (Kiri Bawah) */
+    .legend-box {
+      background: white;
+      padding: 10px 12px;
+      border-radius: 6px;
+      box-shadow: 0 1px 6px rgba(0,0,0,0.3);
+      font-size: 12px;
+    }
+    .legend-box h4 {
+      margin-bottom: 6px;
+      font-size: 13px;
+      border-bottom: 1px solid #eee;
+      padding-bottom: 4px;
+    }
+
+    /* Kotak Koordinat (Kanan Bawah) */
+    .coord-box {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 5px 10px;
+      border-radius: 4px;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.25);
+      font-size: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="map"></div>
+
+  <!-- Leaflet JS -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // 1. Inisialisasi peta terpusat di sekitar area titik (Moyudan - Gamping, Sleman)
+    const map = L.map('map').setView([-7.765, 110.285], 12);
+
+    // 2. Basemap OpenStreetMap
+    const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap | GeoServer'
+    }).addTo(map);
+
+    // 3. Koneksi WMS ke GeoServer (Workspace: pgwb, Layer: jumlah_penduduk)
+    const geoserverWmsUrl = 'http://localhost:8080/geoserver/pgwb/wms';
+    const layerName = 'pgwb:jumlah_penduduk';
+
+    const titikPendudukLayer = L.tileLayer.wms(geoserverWmsUrl, {
+      layers: layerName,
+      format: 'image/png',
+      transparent: true, // Wajib true agar basemap di bawahnya tidak tertutup warna putih
+      version: '1.1.0'
+    }).addTo(map);
+
+    // 4. Layer Control (Pojok Kanan Atas)
+    const baseMaps = { "OpenStreetMap": osm };
+    const overlayMaps = { "Titik Jumlah Penduduk": titikPendudukLayer };
+    L.control.layers(baseMaps, overlayMaps, { position: 'topright' }).addTo(map);
+
+    // 5. Skala Peta & Legenda (Pojok Kiri Bawah)
+    L.control.scale({ imperial: false, position: 'bottomleft' }).addTo(map);
+
+    const legend = L.control({ position: 'bottomleft' });
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend-box');
+      const legendUrl = `${geoserverWmsUrl}?REQUEST=GetLegendGraphic&VERSION=1.0.0&FORMAT=image/png&LAYER=${layerName}`;
+      div.innerHTML = `
+        <h4>Legenda</h4>
+        <img src="${legendUrl}" alt="Legenda Titik" />
+      `;
+      return div;
+    };
+    legend.addTo(map);
+
+    // 6. Penunjuk Koordinat Kursor (Pojok Kanan Bawah)
+    const coordControl = L.control({ position: 'bottomright' });
+    coordControl.onAdd = function () {
+      const div = L.DomUtil.create('div', 'coord-box');
+      div.id = 'mouse-coord';
+      div.innerHTML = 'Lat: -7.76500, Lng: 110.28500';
+      return div;
+    };
+    coordControl.addTo(map);
+
+    map.on('mousemove', function (e) {
+      document.getElementById('mouse-coord').innerHTML =
+        `Lat: ${e.latlng.lat.toFixed(5)}, Lng: ${e.latlng.lng.toFixed(5)}`;
+    });
+  </script>
+
+</body>
+</html>
